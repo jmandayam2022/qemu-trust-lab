@@ -10,7 +10,19 @@ Tested versions: OP-TEE 4.11.0 (`qemu_v8.xml`), TF-A 2.14.0, U-Boot 2025.07, Lin
 
 ## Tested on
 
-One machine: Apple M3 Max MacBook Pro, Docker Desktop 4.99.0 with a VM of 14 CPUs, 15.6 GiB RAM and about 98 GB disk. Other Apple Silicon Macs should work. Intel Macs are untested. These steps have not been scripted yet, so run the commands by hand.
+One machine: Apple M3 Max MacBook Pro, Docker Desktop 4.99.0 with a VM of 14 CPUs, 15.6 GiB RAM and about 98 GB disk. Other Apple Silicon Macs should work. Intel Macs are untested.
+
+## Quick path (scripts)
+
+From the repository root on the Mac:
+
+```sh
+scripts/build.sh    # image, volume, container, source, toolchains, build (skips steps already done)
+scripts/run.sh      # starts QEMU in tmux and attaches; type c at the (qemu) prompt
+scripts/stop.sh     # ends tmux, QEMU and the console scripts (add --container to stop the container)
+```
+
+The scripts have been tested on the machine above, where the source and build already existed. The first-time path (fresh volume and full build) has not yet been replayed from scratch, so if it fails, the manual steps below show each command. Settings such as the volume, container name, tag and `JOBS` can be overridden with environment variables (see the comments at the top of each script).
 
 ## Prerequisites
 
@@ -93,7 +105,7 @@ Expected: `regression_4002 OK` and `3272 subtests of which 0 failed`.
 ## Layout
 
 - `docker/`: build image
-- `scripts/`: build and run scripts (planned)
+- `scripts/`: `build.sh`, `run.sh`, `stop.sh`
 - `docs/`: build notes, concepts glossary, boot logs and their annotation
 - `ta/`: trusted applications (planned)
 - `posts/`: write-ups
