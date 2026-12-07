@@ -20,6 +20,39 @@ SW_PORT=54321
 log() { printf '==> %s\n' "$*"; }
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 
+# Handle usage
+usage() {
+  cat <<EOF
+Boot the lab: start QEMU inside tmux in the build container and attach to it.
+Run on the Mac, after scripts/build.sh. Stop with scripts/stop.sh.
+
+Usage:
+  [VAR=value ...] scripts/run.sh [-h|--help]
+
+Options:
+  -h, --help   Show this help and exit
+
+Environment variables (defaults in brackets):
+  CONTAINER  build container [optee-dev]
+  SESSION    tmux session name [lab]
+
+Examples:
+  scripts/run.sh
+  SESSION=crypto-session scripts/run.sh
+  CONTAINER=optee-test scripts/run.sh
+EOF
+}
+
+case "${1:-}" in
+  -h|--help) usage; exit 0 ;;
+  "") ;; #no arguments, continue
+  *) die "unknown argument: $1. Run with -h for help." ;;
+esac
+
+if [[ ! "$SESSION" =~ ^[a-zA-Z0-9_-]+$ ]]; then
+  die "invalid session name: $SESSION. Only letters, digits, underscore and dash are allowed."
+fi
+
 command -v docker >/dev/null 2>&1 || die "docker not found."
 docker info >/dev/null 2>&1 || die "Docker engine is not running. Start Docker Desktop and retry."
 docker container inspect "$CONTAINER" >/dev/null 2>&1 || die "container $CONTAINER not found. Run scripts/build.sh first."
