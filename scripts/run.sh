@@ -27,10 +27,11 @@ Boot the lab: start QEMU inside tmux in the build container and attach to it.
 Run on the Mac, after scripts/build.sh. Stop with scripts/stop.sh.
 
 Usage:
-  [VAR=value ...] scripts/run.sh [-h|--help]
+  [VAR=value ...] scripts/run.sh [-h|--help] [--no-attach]
 
 Options:
   -h, --help   Show this help and exit
+  --no-attach  Start the tmux session but do not attach to it
 
 Environment variables (defaults in brackets):
   CONTAINER  build container [optee-dev]
@@ -38,16 +39,21 @@ Environment variables (defaults in brackets):
 
 Examples:
   scripts/run.sh
+  scripts/run.sh --no-attach
   SESSION=crypto-session scripts/run.sh
   CONTAINER=optee-test scripts/run.sh
 EOF
 }
 
-case "${1:-}" in
-  -h|--help) usage; exit 0 ;;
-  "") ;; #no arguments, continue
-  *) die "unknown argument: $1. Run with -h for help." ;;
-esac
+NO_ATTACH=0
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -h|--help) usage; exit 0 ;;
+    --no-attach) NO_ATTACH=1 ;; # for debugging, don't attach to tmux
+    *) die "unknown argument: $1. Run with -h for help." ;;
+  esac
+  shift
+done
 
 if [[ ! "$SESSION" =~ ^[a-zA-Z0-9_-]+$ ]]; then
   die "invalid session name: $SESSION. Only letters, digits, underscore and dash are allowed."
@@ -67,7 +73,7 @@ dexec() { docker exec "$CONTAINER" bash -c "$1"; }
 dexec '[ -e /optee/out/bin/bl1.bin ]' || die "no build output found. Run scripts/build.sh first."
 
 if docker exec "$CONTAINER" tmux has-session -t "$SESSION" 2>/dev/null; then
-  log "tmux session '$SESSION' already exists; attaching (stop it first with scripts/stop.sh to start fresh)"
+  log "tmux session '$SESSION' already exists (stop it first with scripts/stop.sh to start fresh)"
 else
   # Make sure no earlier QEMU or console script is holding the ports.
   if dexec "pgrep -f '[q]emu-system' >/dev/null"; then
@@ -92,15 +98,20 @@ else
   '
 fi
 
-cat <<EOF
+if [ "$NO_ATTACH" -eq 0 ]; then 
+  cat <<EOF
 
-Inside tmux:
-  1. In the 'qemu' window, wait for the (qemu) prompt, type c and press Enter.
-  2. Ctrl-b then w lists windows. The OPTEE_<n> window has two panes:
-     normal world (port $NW_PORT, TF-A, U-Boot, Linux) and secure world (port $SW_PORT, OP-TEE).
-  3. Log in as root in the normal-world pane, then run: xtest 4002
-  Detach with Ctrl-b then d. Shut down with scripts/stop.sh.
+  Inside tmux:
+    1. In the 'qemu' window, wait for the (qemu) prompt, type c and press Enter.
+    2. Ctrl-b then w lists windows. The OPTEE_<n> window has two panes:
+      normal world (port $NW_PORT, TF-A, U-Boot, Linux) and secure world (port $SW_PORT, OP-TEE).
+    3. Log in as root in the normal-world pane, then run: xtest 4002
+    Detach with Ctrl-b then d. Shut down with scripts/stop.sh.
 
 EOF
-
-docker exec -it -e TERM="${TERM:-xterm-256color}" "$CONTAINER" tmux attach -t "$SESSION"
+  docker exec -it -e TERM="${TERM:-xterm-256color}" "$CONTAINER" tmux attach -t "$SESSION"
+else
+  log "not attaching to tmux session '$SESSION'."
+  log "Use 'docker exec -it $CONTAINER tmux attach -t $SESSION' to attach later."
+  log "In the 'qemu' window, wait for the (qemu) prompt, type c and press Enter."
+fi
